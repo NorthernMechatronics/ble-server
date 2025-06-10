@@ -1,93 +1,128 @@
-# ble-server-staging
+# BLE Communication
+
+This example demonstrates an implementation of a custom BLE service to toggle an LED on and off via the BLE communication stack.
+
+NOTE:  This application can be used with the entire NM1801xx series.
+
+# Prerequisites
+
+This exmaple requires an understanding of FreeRTOS and builds upon the [nmapp2](https://github.com/NorthernMechatronics/nmapp2) application template.
+A rudimnentary knowledge of Bluetooth Low Energy is assumed.  There are many
+resources available on the internet.
+[Adafruit](https://learn.adafruit.com/introduction-to-bluetooth-low-energy) has
+a gentle introduction on BLE.
+ The [Bluetooth
+SIG](https://www.bluetooth.com/bluetooth-resources/the-bluetooth-low-energy-primer/)
+has a detailed technical primer covering all aspects of BLE.  The key concepts
+relevant to this example are attributes and characteristics that are essential
+to data exchanges between devices.
+
+# Build the Application
+
+For a guide to build this reference application and flash the binary to the NM1801XX, follow along step by step in the [Getting Started](doc/getting_started.md) guide.
+
+# Application Description
+Bluetooth Low Energy (BLE) is a wireless technology that offers a low-power solution
+for connecting devices over short distances (less than 100m).  In this example, we demonstrate
+how to develop a BLE application using the BLE protocol stack that is included in NMSDK2.  
+The following sections will guide you through the
+necessary steps to develop a BLE firmware application including the custom service that will be used to control an LED on the development board.
+
+`ble_task.c` provides OS interaction and control of the BLE application and stack.
+
+`ble_app_main.c` is the BLE application, where services and profiles are instantiated and put into operation.
 
 
+# Implementing a Custom BLE Service
+## Define the Custom Service
+The custom light switch service has two characteristics:
 
-## Getting started
+* LED State Characteristic: This will notify and allow the client application (such as a mobile phone app) to read the state of the LED (ON/OFF).
+* Control Characteristic: This will allow a client application to write the state (ON/OFF) to control the LED.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+Unique UUIDs need to be defined for the service and its characteristics.  In this example, they are defined in `svc_custom.h` as,
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+* Custom Service UUID: 87e790b9-c2fd-4b51-838d-4656a0603e45
+* Custom Tx Characteristics UUID: 87e790b9-c2fd-4b51-838d-4656a0603e46
+* Custom Rx Characteristics UUID: 87e790b9-c2fd-4b51-838d-4656a0603e47
 
-## Add your files
+The details of each characteristic, called attributes, are defined in `svc_custom.c`.  Attributes are used to specify the value, size, permission of a characteristic.
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+Note: Adhere to good practices when deriving UUIDs to avoid inadvertent duplication and conflicting with reserved BLE UUIDs.
 
-```
-cd existing_repo
-git remote add origin http://gitlab.northernmechatronics.net/nmi/software/ble-server-staging.git
-git branch -M main
-git push -uf origin main
-```
+## Implement the Custom Service
+Once the characteristics are defined, we can implement the event handler for our
+custom service.  These APIs are defined in `custom_api.h`.
 
-## Integrate with your tools
+`custom_main.c` sets the callbacks for read and write events by issuing, 
 
-- [ ] [Set up project integrations](http://gitlab.northernmechatronics.net/nmi/software/ble-server-staging/-/settings/integrations)
+`SvcCustomCbackRegister(customReadCback, customWriteCback)`
 
-## Collaborate with your team
+### Read and Notify Event
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+`customReadCback` in this example, reads a byte from `CustomTxBuffer` and provides it to the BLE client for presentation.
 
-## Test and Deploy
+### Write Event
+The application task registers a callback for when a BLE write occurs by issuing the following,
 
-Use the built-in continuous integration in GitLab.
+`CustomRegisterDecodeHandler(process_ble_write)`, and registers `process_ble_write` as `custom_decode_handler`.
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+When `customWriteCback` is called during a write event, it in turn calls, `custom_decode_handler` and leads to `process_ble_write`
 
-***
+Finally, with `process_ble_write()` the application interprets the data as a command to either turn on or off the LED, and sends the according message to the application task to take according action (LED on/off).
 
-# Editing this README
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+# Application Layer Control
 
-## Suggestions for a good README
+The LED can be toggled using button0 on the device or via a BLE client.
+Note that the method used by the button action to send LED control messages is the same as those used in the BLE write event.
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+When the appliation changes the state of the LED it needs to accordingly update the value in the BLE service by issuing a `CustomUpdateAttribute`.
 
-## Name
-Choose a self-explaining name for your project.
+# Test and Validate
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+Here are the steps to interact with the custom light service.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## Device
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+Once the NM1801xx is programmed and completes booting, it will start the BLE stack and begin advertising indicated by blue LED periodic blinking.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+The device is advertised as "NM1801xx" definted in `ble_app_scan_data_disc[]`
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+## CLI
+If connected to the UART during boot, the CLI will show the following:
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+<img src="doc/res/ble/CLI_00.png">
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+## Connect with BLE client
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+Use a BLE client like Infineon AIROC Bluetooh connect app to scan for and connect to the device.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+Scan and connect to "NM1801xx" device by tapping on it.
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+<img src="doc/res/ble/Screenshot_20250530-000941_AIROC Bluetooth Connect App.jpg">
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+Tap on "GATT DB" to choose a service.
 
-## License
-For open source projects, say how it is licensed.
+<img src="doc/res/ble/Screenshot_20250530-004531_AIROC Bluetooth Connect App.jpg">
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Tap on the UUID of the custom light switch service.
+
+<img src="doc/res/ble/Screenshot_20250530-001156_AIROC Bluetooth Connect App.jpg">
+
+Tap the desired charateristic ( Read / Write ).
+
+<img src="doc/res/ble/Screenshot_20250530-001201_AIROC Bluetooth Connect App.jpg">
+
+Read the LED status
+
+<img src="doc/res/ble/Screenshot_20250530-001219_AIROC Bluetooth Connect App.jpg">
+
+Write the LED status
+
+<img src="doc/res/ble/Screenshot_20250530-001249_AIROC Bluetooth Connect App.jpg">
+<img src="doc/res/ble/Screenshot_20250530-001236_AIROC Bluetooth Connect App.jpg">
+
+Read the updated LED status
+
+<img src="doc/res/ble/Screenshot_20250530-001315_AIROC Bluetooth Connect App.jpg">
