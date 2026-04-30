@@ -8,7 +8,7 @@
 
 # *****************************************************************************
 #
-#    Copyright (c) 2021, Ambiq Micro, Inc.
+#    Copyright (c) 2025, Ambiq Micro, Inc.
 #    All rights reserved.
 #
 #    Redistribution and use in source and binary forms, with or without
@@ -40,13 +40,18 @@
 #    ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 #    POSSIBILITY OF SUCH DAMAGE.
 #
-#  This is part of revision release_sdk_3_0_0-742e5ac27c of the AmbiqSuite Development Package.
+#  This is part of revision release_sdk5p0p0-5f68a8286b of the AmbiqSuite Development Package.
 #
 # *****************************************************************************
 
 import rsonlite
 from string import Template
 import re
+
+#******************************************************************************
+# Globals
+#******************************************************************************
+SrcVersion = 0
 
 
 #******************************************************************************
@@ -88,7 +93,11 @@ def is_number(N):
             return False
 
 
-def write_c_files(input_file, create_c):
+def write_c_files(input_file, src_version, create_c):
+
+    global SrcVersion
+
+    SrcVersion = src_version
 
     input_object = None
     with open(input_file) as f:
@@ -101,6 +110,8 @@ def write_c_files(input_file, create_c):
 
 
 def write_c_file(input_object):
+
+    global SrcVersion
 
     # Make a list of new dictionaries with all default settings, and then
     # update them with the settings we found in the actual src file.
@@ -122,6 +133,10 @@ def write_c_file(input_object):
     for pin in updated_pins:
         pin_options = []
         for option in option_list:
+
+            # Slewrate no longer exists after apollo4
+            if SrcVersion >= 0x0005 and option.name == 'slewrate':
+                continue
 
             value = ''
             if option.name == 'func_sel' and is_number(pin[option.name]) == False:
@@ -239,7 +254,7 @@ c_template = Template('''\
 
 //*****************************************************************************
 //
-// Copyright (c) 2021, Ambiq Micro, Inc.
+// Copyright (c) 2025, Ambiq Micro, Inc.
 // All rights reserved.
 //
 // Redistribution and use in source and binary forms, with or without
@@ -271,7 +286,7 @@ c_template = Template('''\
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 // POSSIBILITY OF SUCH DAMAGE.
 //
-// This is part of revision release_sdk_3_0_0-742e5ac27c of the AmbiqSuite Development Package.
+// This is part of revision release_sdk5p0p0-5f68a8286b of the AmbiqSuite Development Package.
 //
 //*****************************************************************************
 
@@ -324,7 +339,7 @@ h_template = Template('''\
 
 //*****************************************************************************
 //
-// Copyright (c) 2021, Ambiq Micro, Inc.
+// Copyright (c) 2025, Ambiq Micro, Inc.
 // All rights reserved.
 //
 // Redistribution and use in source and binary forms, with or without
@@ -356,7 +371,7 @@ h_template = Template('''\
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 // POSSIBILITY OF SUCH DAMAGE.
 //
-// This is part of revision release_sdk_3_0_0-742e5ac27c of the AmbiqSuite Development Package.
+// This is part of revision release_sdk5p0p0-5f68a8286b of the AmbiqSuite Development Package.
 //
 //*****************************************************************************
 
