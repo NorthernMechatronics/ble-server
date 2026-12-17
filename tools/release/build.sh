@@ -94,7 +94,7 @@ fi
 
 SCRIPT_DIR=$(cd $(dirname -- "${BASH_SOURCE[0]}") && pwd)
 ROOT_DIR=$(cd ${SCRIPT_DIR}/../.. && pwd)
-BUILD_DIR=${ROOT_DIR}/build
+BUILD_DIR=${ROOT_DIR}/build/${bsp_name#BSP_}_${variant}
 
 cd ${ROOT_DIR}
 
@@ -102,8 +102,12 @@ if [ -d ${BUILD_DIR} ]; then
   rm -rf ${BUILD_DIR}
 fi
 
+mkdir -p ${BUILD_DIR}
+cd ${BUILD_DIR}
+
 cmake \
   -DCMAKE_BUILD_TYPE=$variant \
+  -DCMAKE_VARIANT_BSP=${bsp_name#BSP_} \
   -D$bsp_name=1 \
   -DFEATURE_RAT_LORAWAN_ENABLE=$f_lorawan \
   -DFEATURE_RAT_BLE_ENABLE=$f_ble \
@@ -113,7 +117,7 @@ cmake \
   -DBUILD_LORA_MESH=$f_mesh \
   -DBUILD_RTOS=$f_os \
   -DBUILD_HAL=$f_hal \
-  -S . -B ${BUILD_DIR} -G "Unix Makefiles"
+  -S ../../ -B ${BUILD_DIR} -G "Unix Makefiles"
 if [ $? -ne 0 ]; then
   echo "Configuration error"
   exit 1
